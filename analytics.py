@@ -1,11 +1,27 @@
+from functools import lru_cache
+
 import pandas as pd
 import altair as alt
-import vl_convert as vlc
+
+try:
+    import vl_convert as vlc
+    _HAS_VLC = True
+except ImportError:  # vl-convert wheel missing (some ARM/macOS setups): degrade gracefully, don't crash at import.
+    vlc = None
+    _HAS_VLC = False
 
 
-def _chart_to_png(chart: alt.Chart, scale: int = 2) -> bytes:
-    """Convert an Altair chart into PNG bytes via Vega-Lite."""
-    return vlc.vegalite_to_png(vl_spec=chart.to_json(), scale=scale)
+@lru_cache(maxsize=64)
+def _convert_chart(chart_json: str, scale: int):
+    """Convert a Vega-Lite spec to PNG bytes. Cached so slider drags don't re-run vl_convert."""
+    if not _HAS_VLC:
+        return None
+    return vlc.vegalite_to_png(vl_spec=chart_json, scale=scale)
+
+
+def _chart_to_png(chart: alt.Chart, scale: int = 2):
+    """Convert an Altair chart into PNG bytes via Vega-Lite. Returns None if vl_convert isn't installed."""
+    return _convert_chart(chart.to_json(), scale)
 
 
 def _employers(df: pd.DataFrame) -> pd.DataFrame:
@@ -216,7 +232,6 @@ def build_report(scored_df, no_decay_df, eval_date, apply_decay, decay_hl):
     })
 
     # 3. Decay Simulation Chart (Comparison)
-    # FIX: both sides now use Employer accounts only, matching build_decay_comparison and the KPIs.
     before_eng = _mean(emp_before, "account_engagement")
     after_eng = _mean(emp, "account_engagement")
     before_prio = _count_tier(emp_before, "Priority MQL")
