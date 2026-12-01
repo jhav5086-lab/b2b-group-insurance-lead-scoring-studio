@@ -26,7 +26,17 @@ ID_COLS = ["account_id", "contact_id", "event_id", "webinar_id", "quote_id", "pr
 
 
 def read_csv_safe(source):
-    """Reads a path or an uploaded file. IDs stay text so '00123' or 'ACC-1' never turn into numbers."""
+    """Reads a path or an uploaded file. IDs stay text so '00123' or 'ACC-1' never turn into numbers.
+
+    Seek back to the start first: Streamlit's file_uploader returns a persistent file-like object
+    whose pointer sits at EOF after the previous run read it, so a second read would otherwise
+    return an empty frame and the app would silently fall back to the default dataset.
+    """
+    if hasattr(source, "seek"):
+        try:
+            source.seek(0)
+        except Exception:
+            pass
     return pd.read_csv(source, dtype={c: str for c in ID_COLS})
 
 
