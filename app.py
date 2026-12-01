@@ -147,6 +147,12 @@ with st.expander("🔍 View Raw Data & Scored Accounts"):
 st.divider()
 
 report = analytics.build_report(scored_df, before_decay_df, eval_date, effective_decay, decay_hl)
+
+# Guard: build_report returns early (empty charts) when the data is unusable. Don't index into an empty list.
+if scored_df.empty or "account_type" not in scored_df.columns or len(report.get("charts", [])) < 2:
+    st.error("Not enough data to build the report. Please check the data health check above.")
+    st.stop()
+
 emp_view = scored_df[scored_df["account_type"] == "Employer"]
 
 col1, col2 = st.columns(2)
