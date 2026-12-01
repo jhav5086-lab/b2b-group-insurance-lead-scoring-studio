@@ -2,6 +2,7 @@
 decay comparison + recommendations, top priority accounts, scoring rules. Built with reportlab and in-memory images only."""
 import io
 from datetime import datetime
+from numbers import Integral, Real
 from xml.sax.saxutils import escape
 
 import pandas as pd
@@ -98,12 +99,16 @@ def _styles():
 
 
 def _img(png, max_width, max_height=220):
-    """Scale image proportionally so neither width nor height overflows the page frame."""
+    """Scale image proportionally so neither width nor height overflows the page frame.
+
+    If png is None (vl_convert unavailable), leave a blank slot so the PDF still builds.
+    """
+    if png is None:
+        return Spacer(1, max_height)
     w, h = PILImage.open(io.BytesIO(png)).size
     if w <= 0 or h <= 0:
         return Image(io.BytesIO(png), width=max_width, height=max_height)
     scale = min(max_width / float(w), max_height / float(h), 1.0)
-    # Also allow scaling up to fit max_width as long as height stays within max_height
     if (w * scale) < max_width and (h * (max_width / float(w))) <= max_height:
         scale = max_width / float(w)
     return Image(io.BytesIO(png), width=w * scale, height=h * scale)
@@ -133,12 +138,14 @@ def _table(rows, col_widths, header=True, align_right_from=1):
 
 
 def _fmt(v):
+    """Format numbers for the PDF. Uses numbers.Integral so numpy int64 gets comma formatting too."""
     if isinstance(v, bool):
         return "yes" if v else "no"
-    if isinstance(v, float):
-        return f"{v:,.1f}" if v != int(v) or abs(v) < 1000 else f"{v:,.0f}"
-    if isinstance(v, int):
+    if isinstance(v, Integral):
         return f"{v:,}"
+    if isinstance(v, Real):
+        f = float(v)
+        return f"{f:,.1f}" if f != int(f) or abs(f) < 1000 else f"{f:,.0f}"
     return str(v)
 
 
